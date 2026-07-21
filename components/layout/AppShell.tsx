@@ -25,8 +25,12 @@ import {
   Navigation,
   TestTube2,
   ScrollText,
+  Layers,
+  Video,
+  GitBranch,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { SearchModeProvider, useSearchMode } from "@/lib/search-mode-context";
 
 const navGroups = [
   {
@@ -70,6 +74,9 @@ const navGroups = [
       { href: "/dynamic-nav", label: "Dynamic Navigation", icon: Navigation },
       { href: "/experiments", label: "A/B Experiments", icon: TestTube2 },
       { href: "/rules-engine", label: "Rules Engine", icon: ScrollText },
+      { href: "/search-lab", label: "Search Lab", icon: Layers },
+      { href: "/media-search", label: "Media Search", icon: Video },
+      { href: "/pipeline-influence", label: "Pipeline Influence", icon: GitBranch },
     ],
   },
   {
@@ -80,7 +87,53 @@ const navGroups = [
   },
 ];
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+const modes = [
+  { key: "keyword" as const, short: "KW", label: "Keyword BM25", description: "Exact term matching with TF-IDF scoring" },
+  { key: "semantic" as const, short: "SE", label: "ELSER Semantic", description: "Concept-level understanding via sparse embeddings" },
+  { key: "hybrid" as const, short: "HY", label: "Hybrid RRF", description: "Reciprocal rank fusion combining keyword + semantic" },
+  { key: "reranked" as const, short: "RR", label: "Reranked", description: "Cross-encoder reranking for precision" },
+];
+
+const modeActiveClass: Record<string, string> = {
+  keyword: "bg-gray-500 text-white",
+  semantic: "bg-blue-500 text-white",
+  hybrid: "bg-purple-500 text-white",
+  reranked: "bg-green-500 text-white",
+};
+
+function ExperienceModeSelector() {
+  const { mode, setMode } = useSearchMode();
+
+  return (
+    <div className="px-3 pb-3">
+      <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider px-2 mb-1.5">
+        Experience Mode
+      </p>
+      <div className="flex gap-1 flex-wrap px-2">
+        {modes.map((m) => (
+          <button
+            key={m.key}
+            onClick={() => setMode(m.key)}
+            title={m.description}
+            className={cn(
+              "px-2 py-0.5 rounded-full text-xs font-medium transition-colors border",
+              mode === m.key
+                ? modeActiveClass[m.key]
+                : "bg-background text-muted-foreground border-border hover:border-foreground/30"
+            )}
+          >
+            {m.short}
+          </button>
+        ))}
+      </div>
+      <p className="text-xs text-muted-foreground px-2 mt-1.5 leading-tight">
+        {modes.find((m) => m.key === mode)?.description}
+      </p>
+    </div>
+  );
+}
+
+function SidebarContent({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
   return (
@@ -130,6 +183,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           ))}
         </nav>
 
+        {/* Experience Mode Selector */}
+        <div className="border-t pt-3">
+          <ExperienceModeSelector />
+        </div>
+
         {/* Footer */}
         <div className="p-3 border-t">
           <Link
@@ -147,6 +205,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {children}
       </div>
     </div>
+  );
+}
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  return (
+    <SearchModeProvider>
+      <SidebarContent>{children}</SidebarContent>
+    </SearchModeProvider>
   );
 }
 

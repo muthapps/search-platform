@@ -100,8 +100,8 @@ export default function AnnotationPage() {
   const [text, setText] = useState(
     "Fidelis Care offers Medicaid Managed Care, Essential Plan, Child Health Plus, and HealthierLife HARP coverage to members in New York. Members can renew coverage, find a doctor, and manage pharmacy benefits through the Member Online Portal."
   );
-  const [nerModel, setNerModel] = useState("elastic/distilbert-base-uncased-finetuned-conll03-english");
-  const [zeroShotModel, setZeroShotModel] = useState("cross-encoder/nli-deberta-v3-large");
+  const [nerModel, setNerModel] = useState("elastic__distilbert-base-uncased-finetuned-conll03-english");
+  const [zeroShotModel, setZeroShotModel] = useState("cross-encoder__nli-deberta-v3-large");
   const [nerEntities, setNerEntities] = useState<Entity[]>([]);
   const [ruleEntities, setRuleEntities] = useState<Entity[]>([]);
   const [zeroShotLabels, setZeroShotLabels] = useState("medicaid, medicare, pharmacy, member-portal, provider-tools, plan-enrollment");
@@ -130,7 +130,7 @@ export default function AnnotationPage() {
       if (data.error) {
         setNerError(data.error);
       } else {
-        const hits = data.inference_results?.[0]?.predicted_value ?? [];
+        const hits = data.inference_results?.[0]?.entities ?? [];
         const entities: Entity[] = hits.map((h: Record<string, unknown>) => ({
           text: (h.entity as string),
           label: ((h.class_name as string) ?? "").toUpperCase(),
@@ -161,9 +161,9 @@ export default function AnnotationPage() {
         setZsError(data.error);
       } else {
         const r = data.inference_results?.[0] ?? {};
-        const top = (r.labels ?? []).map((label: string, i: number) => ({
-          label,
-          score: (r.scores ?? [])[i] ?? 0,
+        const top = (r.top_classes ?? []).map((c: Record<string, unknown>) => ({
+          label: c.class_name as string,
+          score: c.class_probability as number,
         }));
         setZeroShotResults(top);
       }
@@ -224,10 +224,10 @@ export default function AnnotationPage() {
                     value={nerModel}
                     onChange={(e) => setNerModel(e.target.value)}
                   >
-                    <option value="elastic/distilbert-base-uncased-finetuned-conll03-english">
+                    <option value="elastic__distilbert-base-uncased-finetuned-conll03-english">
                       elastic/distilbert-base-uncased (CoNLL-03)
                     </option>
-                    <option value="dslim/bert-base-NER">dslim/bert-base-NER</option>
+                    <option value="dslim__bert-base-ner">dslim/bert-base-NER</option>
                   </select>
                   <p className="text-xs text-muted-foreground">
                     Detects PER, LOC, ORG, MISC. Model must be deployed in Elasticsearch first.
@@ -257,10 +257,10 @@ export default function AnnotationPage() {
                     value={zeroShotModel}
                     onChange={(e) => setZeroShotModel(e.target.value)}
                   >
-                    <option value="cross-encoder/nli-deberta-v3-large">
+                    <option value="cross-encoder__nli-deberta-v3-large">
                       cross-encoder/nli-deberta-v3-large
                     </option>
-                    <option value="facebook/bart-large-mnli">facebook/bart-large-mnli</option>
+                    <option value="facebook__bart-large-mnli">facebook/bart-large-mnli</option>
                   </select>
                 </div>
                 <div className="space-y-2">

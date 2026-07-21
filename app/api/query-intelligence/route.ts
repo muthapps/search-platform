@@ -10,11 +10,11 @@ export async function POST(req: NextRequest) {
     try {
       const es = getESClient();
       const result = await es.ml.inferTrainedModel({
-        model_id: modelId ?? "cross-encoder/nli-deberta-v3-large",
+        model_id: modelId ?? "cross-encoder__nli-deberta-v3-large",
         docs: [{ text_field: query }],
         inference_config: {
           zero_shot_classification: {
-            candidate_labels: labels ?? ["navigational", "informational", "transactional", "comparison", "local"],
+            labels: labels ?? ["navigational", "informational", "transactional", "comparison", "local"],
           },
         } as Record<string, unknown>,
       });
@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
     try {
       const es = getESClient();
       const result = await es.ml.inferTrainedModel({
-        model_id: modelId ?? "elastic/distilbert-base-uncased-finetuned-conll03-english",
+        model_id: modelId ?? "elastic__distilbert-base-uncased-finetuned-conll03-english",
         docs: [{ text_field: query }],
       });
       return NextResponse.json(result);

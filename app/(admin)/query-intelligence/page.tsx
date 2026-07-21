@@ -82,9 +82,9 @@ export default function QueryIntelligencePage() {
       } else {
         const r = data.inference_results?.[0] ?? {};
         setIntentResults(
-          (r.labels ?? []).map((label: string, i: number) => ({
-            label,
-            score: (r.scores ?? [])[i] ?? 0,
+          (r.top_classes ?? []).map((c: Record<string, unknown>) => ({
+            label: c.class_name as string,
+            score: c.class_probability as number,
           }))
         );
       }
@@ -107,7 +107,7 @@ export default function QueryIntelligencePage() {
       if (data.error) {
         setNerError(data.error);
       } else {
-        const hits = data.inference_results?.[0]?.predicted_value ?? [];
+        const hits = data.inference_results?.[0]?.entities ?? [];
         setQueryEntities(
           hits.map((h: Record<string, unknown>) => ({
             text: h.entity as string,

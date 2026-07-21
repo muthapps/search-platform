@@ -52,7 +52,7 @@ export const CURATED_MODELS = [
     tags: ["ner", "english", "conll03"],
   },
   {
-    id: "dslim__bert-base-NER",
+    id: "dslim__bert-base-ner",
     name: "BERT-base NER (dslim)",
     task: "ner",
     vendor: "dslim / HuggingFace",
@@ -65,7 +65,7 @@ export const CURATED_MODELS = [
     tags: ["ner", "english", "bert"],
   },
   {
-    id: "cross-encoder__ms-marco-MiniLM-L-6-v2",
+    id: "cross-encoder__ms-marco-minilm-l-6-v2",
     name: "MiniLM-L6 Reranker (MS-MARCO)",
     task: "rerank",
     vendor: "cross-encoder / HuggingFace",

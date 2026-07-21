@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
         docs: [{ text_field: text }],
         inference_config: {
           zero_shot_classification: {
-            candidate_labels: labels,
+            labels: labels,
           },
         } as Record<string, unknown>,
       });

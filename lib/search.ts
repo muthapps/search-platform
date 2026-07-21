@@ -9,12 +9,74 @@ import type {
   BusinessRule,
 } from "@/types";
 
+export type SearchMode = "keyword" | "semantic" | "hybrid" | "reranked";
+
+export async function rerankResults(
+  hits: SearchHit[],
+  query: string,
+  modelId = "cross-encoder__ms-marco-minilm-l-6-v2"
+): Promise<SearchHit[]> {
+  if (hits.length === 0) return hits;
+
+  const es = getESClient();
+  const docs = hits.map((h) => ({
+    text_field:
+      String(h.source?.title ?? "") + ". " + String(h.source?.description ?? ""),
+  }));
+
+  const result = await es.ml.inferTrainedModel({
+    model_id: modelId,
+    docs,
+    inference_config: {
+      text_similarity: { span_context: query },
+    } as Record<string, unknown>,
+  });
+
+  const inferenceResults = result.inference_results as Array<{
+    predicted_value: number;
+  }>;
+
+  const reranked = hits.map((hit, i) => ({
+    ...hit,
+    _rerank_score: inferenceResults[i]?.predicted_value ?? 0,
+  }));
+
+  reranked.sort((a, b) => (b._rerank_score ?? 0) - (a._rerank_score ?? 0));
+
+  return reranked;
+}
+
 export async function executeSearch(
   req: SearchRequest,
   schema: IndexSchema
 ): Promise<SearchResponse> {
   const es = getESClient();
   const start = Date.now();
+
+  // Handle reranked mode: run keyword search with larger size, then rerank
+  if (req.searchMode === "reranked" && req.query && req.query !== "*") {
+    const keywordReq: SearchRequest = { ...req, searchMode: "keyword", hitsPerPage: 20, page: 1 };
+    const keywordResponse = await executeSearch(keywordReq, schema);
+    const reranked = await rerankResults(keywordResponse.hits, req.query);
+    const top10 = reranked.slice(0, 10);
+    const took = Date.now() - start;
+    logQuery({
+      query: req.query,
+      resultCount: top10.length,
+      took,
+      searchMode: req.searchMode,
+      timestamp: new Date().toISOString(),
+      schemaId: req.schemaId,
+    }).catch(() => {});
+    return {
+      hits: top10,
+      total: keywordResponse.total,
+      took,
+      facets: keywordResponse.facets,
+      query: req.query,
+      searchMode: req.searchMode,
+    };
+  }
 
   const searchableFields = schema.fields
     .filter((f) => f.searchable && ["text", "keyword"].includes(f.type))
@@ -42,10 +104,23 @@ export async function executeSearch(
         fuzziness: "AUTO",
       },
     };
-  } else if (req.searchMode === "semantic" && semanticFields.length > 0) {
-    mainQuery = {
-      semantic: { field: semanticFields[0], query: req.query },
-    };
+  } else if (req.searchMode === "semantic") {
+    if (semanticFields.length > 0) {
+      mainQuery = {
+        semantic: { field: semanticFields[0], query: req.query },
+      };
+    } else {
+      // Index has no semantic_text fields — fall back to keyword search with a note
+      const keywordFallback = await executeSearch(
+        { ...req, searchMode: "keyword" },
+        schema
+      );
+      return {
+        ...keywordFallback,
+        searchMode: "semantic",
+        _semanticFallback: true,
+      } as SearchResponse & { _semanticFallback?: boolean };
+    }
   } else {
     // hybrid: combine keyword + semantic
     const should: unknown[] = [];
