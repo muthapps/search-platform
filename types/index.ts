@@ -41,7 +41,7 @@ export interface IndexSchema {
 
 // ── Search Types ────────────────────────────────────────────────────────────
 
-export type SearchMode = "keyword" | "semantic" | "hybrid";
+export type SearchMode = "keyword" | "semantic" | "hybrid" | "reranked";
 
 export interface FacetConfig {
   field: string;

@@ -153,7 +153,7 @@ async function semanticSearch(
       index: SEMANTIC_INDEX,
       size,
       query: {
-        // @ts-expect-error semantic query type not in SDK typings yet
+        // @ts-ignore
         semantic: {
           field: "body_semantic",
           query,
@@ -213,7 +213,7 @@ async function semanticSearch(
         index: INDEX,
         size,
         query: {
-          // @ts-expect-error text_expansion type may not be in SDK typings
+          // @ts-ignore
           text_expansion: {
             "ml.tokens": {
               model_id: ELSER_ENDPOINT,
@@ -267,7 +267,7 @@ async function hybridSearch(query: string, size: number): Promise<ModeResult> {
     const response = await es.search({
       index: SEMANTIC_INDEX,
       size,
-      // @ts-expect-error retriever API may not be fully typed in SDK
+      // @ts-ignore
       retriever: {
         rrf: {
           retrievers: [
@@ -386,12 +386,13 @@ async function rerankedSearch(
     const passages = candidateHits.map((h) =>
       (h._source?.title || "") + ". " + (h._source?.description || "")
     );
-    const rerankResponse = await es.inference.inference({
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const rerankResponse = await (es.inference.inference as any)({
       inference_id: RERANK_INFERENCE_ID,
       task_type: "rerank",
       input: passages,
       query,
-    } as Record<string, unknown>);
+    });
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const rerankResults = ((rerankResponse as any).rerank || []) as Array<{

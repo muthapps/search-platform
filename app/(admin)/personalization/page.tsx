@@ -38,8 +38,8 @@ function applyLTRWeights(
     let boost = 0;
     for (const f of features) {
       // Simulate: click CTR boosts top results more, recency boosts middle, popularity is random-ish
-      if (f.type === "signal_count") boost += f.weight * (1 / (idx + 1)) * 0.5;
-      if (f.type === "field_value") boost += f.weight * Math.random() * 0.3;
+      if (f.type === "signal_count") boost += (f.weight ?? 0) * (1 / (idx + 1)) * 0.5;
+      if (f.type === "field_value") boost += (f.weight ?? 0) * Math.random() * 0.3;
     }
     const newScore = Math.max(0, h.score + boost);
     return { ...h, score: newScore, delta: newScore - h.score };
@@ -337,7 +337,7 @@ export default function PersonalizationPage() {
                             <input type="range" min={0} max={5} step={0.1} value={f.weight}
                               onChange={e => updateFeatureWeight(f.id, parseFloat(e.target.value))}
                               className="flex-1 accent-primary" />
-                            <span className="text-sm font-bold text-primary w-8 text-right shrink-0">{f.weight.toFixed(1)}</span>
+                            <span className="text-sm font-bold text-primary w-8 text-right shrink-0">{(f.weight ?? 0).toFixed(1)}</span>
                           </div>
                           <div className="flex items-center gap-2">
                             <span className={cn("text-xs px-2 py-0.5 rounded-full border",

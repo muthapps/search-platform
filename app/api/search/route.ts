@@ -146,7 +146,7 @@ export async function POST(req: NextRequest) {
     };
 
     const indexName = body.indexName ?? body.schemaId ?? "healthcare-providers";
-    const searchMode = body.searchMode || "keyword";
+    const searchMode = (body.searchMode || "keyword") as import("@/lib/search").SearchMode;
     const pipelineConfig: PipelineConfig = body.pipelineConfig ?? {};
 
     const searchReq: SearchRequest = {

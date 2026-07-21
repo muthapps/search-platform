@@ -270,7 +270,6 @@ export default function PipelineInfluencePage() {
       <PageHeader
         title="Search Pipeline Influence"
         description="Visualize how each ML Intelligence module modifies the search experience in real-time"
-        icon={<Workflow className="w-6 h-6" />}
       />
 
       {/* Query Bar */}

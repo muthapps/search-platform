@@ -28,6 +28,8 @@ import {
   Layers,
   Video,
   GitBranch,
+  MessageSquare,
+  Wand2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SearchModeProvider, useSearchMode } from "@/lib/search-mode-context";
@@ -38,6 +40,7 @@ const navGroups = [
     items: [
       { href: "/providers", label: "Provider Search", icon: Search },
       { href: "/experience", label: "Experience Builder", icon: Layout },
+      { href: "/semantic-auto", label: "Semantic Setup", icon: Wand2 },
     ],
   },
   {
@@ -77,6 +80,8 @@ const navGroups = [
       { href: "/search-lab", label: "Search Lab", icon: Layers },
       { href: "/media-search", label: "Media Search", icon: Video },
       { href: "/pipeline-influence", label: "Pipeline Influence", icon: GitBranch },
+      { href: "/chat-search", label: "AI Chat Search", icon: MessageSquare },
+      { href: "/explain", label: "Explainability", icon: BookOpen },
     ],
   },
   {

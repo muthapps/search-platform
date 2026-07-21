@@ -153,7 +153,7 @@ async function ensureIndex() {
   const es = getESClient();
   const exists = await es.indices.exists({ index: MEDIA_INDEX });
   if (!exists) {
-    await es.indices.create({ index: MEDIA_INDEX, body: MEDIA_MAPPING });
+    await (es.indices.create as Function)({ index: MEDIA_INDEX, body: MEDIA_MAPPING });
   }
 }
 

@@ -116,7 +116,8 @@ export async function GET(req: NextRequest) {
   try {
     const es = getESClient();
     const res = await es.ml.getTrainedModels({ size: 100 });
-    const models = (res.trained_model_configs ?? []).map((m: Record<string, unknown>) => ({
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const models = (res.trained_model_configs ?? []).map((m: any) => ({
       id: m.model_id,
       type: (m.model_type as string) ?? "unknown",
       task: ((m.inference_config as Record<string, unknown>) ? Object.keys(m.inference_config as Record<string, unknown>)[0] : "unknown"),

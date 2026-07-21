@@ -269,7 +269,6 @@ export default function MediaSearchPage() {
       <PageHeader
         title="Media & Transcript Search"
         description="Index audio and video transcripts for semantic search with timestamp navigation"
-        icon={<FileVideo className="w-6 h-6" />}
       />
 
       {/* Tabs */}

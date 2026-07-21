@@ -76,7 +76,8 @@ export async function POST(request: NextRequest) {
     const es = getESClient();
 
     if (action === 'create') {
-      await es.indices.create({
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await (es.indices.create as any)({
         index: SEMANTIC_INDEX,
         body: SEMANTIC_MAPPING,
       });
