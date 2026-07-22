@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { PageHeader } from "@/components/layout/AppShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,11 +11,9 @@ import {
   X,
   Play,
   AlertTriangle,
-  ChevronDown,
-  ChevronUp,
   Sparkles,
-  List,
-  BookOpen,
+  Database,
+  Loader2,
 } from "lucide-react";
 
 type Entity = {
@@ -57,6 +55,8 @@ const DEFAULT_RULES: BusinessRule[] = [
   { id: "r4", name: "Member actions", pattern: "Member Online Portal|Provider Access Online|Find a Doctor|Renew Coverage", label: "MISC", type: "dictionary" },
   { id: "r5", name: "New York state", pattern: "\\b(New York|NYS|NY|Brooklyn|Bronx|Manhattan|Queens|Staten Island)\\b", label: "LOC", type: "regex" },
 ];
+
+const DEFAULT_INDEX = "web-www-fideliscare-org";
 
 function applyRules(text: string, rules: BusinessRule[]): Entity[] {
   const entities: Entity[] = [];
@@ -104,7 +104,9 @@ export default function AnnotationPage() {
   const [zeroShotModel, setZeroShotModel] = useState("cross-encoder__nli-deberta-v3-large");
   const [nerEntities, setNerEntities] = useState<Entity[]>([]);
   const [ruleEntities, setRuleEntities] = useState<Entity[]>([]);
-  const [zeroShotLabels, setZeroShotLabels] = useState("medicaid, medicare, pharmacy, member-portal, provider-tools, plan-enrollment");
+  const [zeroShotLabels, setZeroShotLabels] = useState(
+    "medicaid-eligibility, plan-benefits, provider-search, drug-coverage, behavioral-health, member-portal, renewal"
+  );
   const [zeroShotResults, setZeroShotResults] = useState<ZeroShotResult[]>([]);
   const [rules, setRules] = useState<BusinessRule[]>(DEFAULT_RULES);
   const [nerLoading, setNerLoading] = useState(false);
@@ -114,6 +116,61 @@ export default function AnnotationPage() {
   const [showRules, setShowRules] = useState(true);
   const [activeTab, setActiveTab] = useState<"ner" | "zeroshot" | "rules">("ner");
   const [newRule, setNewRule] = useState({ name: "", pattern: "", label: "", type: "regex" as "regex" | "dictionary" });
+
+  // Index selector state
+  const [indices, setIndices] = useState<string[]>([]);
+  const [selectedIndex, setSelectedIndex] = useState(DEFAULT_INDEX);
+  const [loadingDoc, setLoadingDoc] = useState(false);
+  const [loadedDocTitle, setLoadedDocTitle] = useState<string | null>(null);
+
+  // Fetch indices on mount
+  useEffect(() => {
+    fetch("/api/indices")
+      .then((r) => r.json())
+      .then((data) => {
+        const list: string[] = Array.isArray(data) ? data : (data?.indices ?? []);
+        setIndices(list);
+        if (!list.includes(DEFAULT_INDEX) && list.length > 0) {
+          setSelectedIndex(list[0]);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  // Auto-load a sample doc from the default index on mount
+  useEffect(() => {
+    loadSampleDoc(DEFAULT_INDEX);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function loadSampleDoc(indexName: string) {
+    setLoadingDoc(true);
+    setLoadedDocTitle(null);
+    try {
+      const res = await fetch("/api/search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query: "*", indexName, hitsPerPage: 1 }),
+      });
+      const data = await res.json();
+      const hit = data?.hits?.[0] ?? data?.results?.[0];
+      if (hit) {
+        const src = hit._source ?? hit;
+        const title = src.title ?? src.name ?? "";
+        const description = src.description ?? "";
+        const body = src.body ?? src.content ?? src.text ?? "";
+        const combined = [description, body].filter(Boolean).join("\n\n").trim();
+        if (combined) {
+          setText(combined.slice(0, 1200));
+          setNerEntities([]);
+          setRuleEntities([]);
+          setZeroShotResults([]);
+          setLoadedDocTitle(title || indexName);
+        }
+      }
+    } catch {}
+    setLoadingDoc(false);
+  }
 
   const allEntities = [...nerEntities, ...ruleEntities];
 
@@ -379,8 +436,44 @@ export default function AnnotationPage() {
 
         {/* Right: document view */}
         <div className="flex-1 flex flex-col overflow-hidden">
-          {/* Text input */}
+          {/* Index selector + text input */}
           <div className="border-b p-4 space-y-3">
+            {/* Index selector row */}
+            <div className="flex items-center gap-2">
+              <Database className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+              <select
+                className="text-xs border rounded px-2 py-1 bg-background flex-1 max-w-xs"
+                value={selectedIndex}
+                onChange={(e) => setSelectedIndex(e.target.value)}
+              >
+                {indices.length === 0 && (
+                  <option value={DEFAULT_INDEX}>{DEFAULT_INDEX}</option>
+                )}
+                {indices.map((idx) => (
+                  <option key={idx} value={idx}>{idx}</option>
+                ))}
+              </select>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 text-xs"
+                disabled={loadingDoc}
+                onClick={() => loadSampleDoc(selectedIndex)}
+              >
+                {loadingDoc ? (
+                  <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                ) : (
+                  <Database className="w-3 h-3 mr-1" />
+                )}
+                Load from Index
+              </Button>
+              {loadedDocTitle && (
+                <span className="text-xs text-muted-foreground truncate max-w-[200px]" title={loadedDocTitle}>
+                  Loaded: {loadedDocTitle}
+                </span>
+              )}
+            </div>
+
             <div className="flex items-center justify-between">
               <label className="text-xs font-medium">Document Text</label>
               <div className="flex gap-1">
@@ -391,7 +484,7 @@ export default function AnnotationPage() {
                 ].map((sample, i) => (
                   <button
                     key={i}
-                    onClick={() => { setText(sample); setNerEntities([]); setRuleEntities([]); setZeroShotResults([]); }}
+                    onClick={() => { setText(sample); setNerEntities([]); setRuleEntities([]); setZeroShotResults([]); setLoadedDocTitle(null); }}
                     className="text-xs px-2 py-0.5 rounded bg-muted hover:bg-accent"
                   >
                     Sample {i + 1}

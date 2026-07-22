@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { PageHeader } from "@/components/layout/AppShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +12,8 @@ import {
   Sparkles,
   ArrowRight,
   Tag,
+  Database,
+  Loader2,
 } from "lucide-react";
 
 type IntentResult = { label: string; score: number };
@@ -31,6 +33,8 @@ const EXAMPLE_QUERIES = [
   "find a doctor accepting fidelis care medicaid",
   "enroll in HARP behavioral health plan fidelis",
 ];
+
+const DEFAULT_INDEX = "web-www-fideliscare-org";
 
 const REWRITE_RULES = [
   { trigger: /\bCHP\b/g, replacement: "Child Health Plus", label: "Acronym expand" },
@@ -61,10 +65,58 @@ export default function QueryIntelligencePage() {
   const [intentError, setIntentError] = useState<string | null>(null);
   const [nerError, setNerError] = useState<string | null>(null);
   const [intentLabels, setIntentLabels] = useState(
-    "medicaid-eligibility, medicare-enrollment, find-provider, pharmacy-coverage, plan-comparison, member-portal, behavioral-health"
+    "medicaid-eligibility, medicare-enrollment, find-provider, pharmacy-coverage, plan-comparison, member-portal, behavioral-health, renewal, eligibility-check"
   );
   const [rewriteSteps, setRewriteSteps] = useState<{ label: string; before: string; after: string }[]>([]);
   const [rewrittenQuery, setRewrittenQuery] = useState("");
+
+  // Index selector state
+  const [indices, setIndices] = useState<string[]>([]);
+  const [selectedIndex, setSelectedIndex] = useState(DEFAULT_INDEX);
+  const [loadingFromIndex, setLoadingFromIndex] = useState(false);
+
+  // Fetch indices on mount
+  useEffect(() => {
+    fetch("/api/indices")
+      .then((r) => r.json())
+      .then((data) => {
+        const list: string[] = Array.isArray(data) ? data : (data?.indices ?? []);
+        setIndices(list);
+        if (!list.includes(DEFAULT_INDEX) && list.length > 0) {
+          setSelectedIndex(list[0]);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  async function loadQueryFromIndex() {
+    setLoadingFromIndex(true);
+    try {
+      const res = await fetch("/api/search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query: "*", indexName: selectedIndex, hitsPerPage: 1 }),
+      });
+      const data = await res.json();
+      const hit = data?.hits?.[0] ?? data?.results?.[0];
+      if (hit) {
+        const src = hit._source ?? hit;
+        const title = src.title ?? src.name ?? "";
+        // Build a natural-language query from the title's key words
+        if (title) {
+          const words = title
+            .toLowerCase()
+            .replace(/[^a-z0-9\s]/g, " ")
+            .split(/\s+/)
+            .filter((w: string) => w.length > 3)
+            .slice(0, 6)
+            .join(" ");
+          setQuery(words || title.toLowerCase().slice(0, 80));
+        }
+      }
+    } catch {}
+    setLoadingFromIndex(false);
+  }
 
   async function runIntent() {
     setIntentLoading(true);
@@ -139,6 +191,41 @@ export default function QueryIntelligencePage() {
       />
 
       <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        {/* Index selector + testing note */}
+        <div className="flex items-center gap-3 p-3 bg-muted/40 border rounded-lg">
+          <Database className="w-4 h-4 text-muted-foreground shrink-0" />
+          <div className="flex items-center gap-2 flex-1 min-w-0">
+            <span className="text-xs text-muted-foreground whitespace-nowrap">Testing against:</span>
+            <select
+              className="text-xs border rounded px-2 py-1 bg-background flex-1 max-w-xs"
+              value={selectedIndex}
+              onChange={(e) => setSelectedIndex(e.target.value)}
+            >
+              {indices.length === 0 && (
+                <option value={DEFAULT_INDEX}>{DEFAULT_INDEX}</option>
+              )}
+              {indices.map((idx) => (
+                <option key={idx} value={idx}>{idx}</option>
+              ))}
+            </select>
+            <span className="text-xs font-medium text-primary whitespace-nowrap">{selectedIndex}</span>
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 text-xs shrink-0"
+            disabled={loadingFromIndex}
+            onClick={loadQueryFromIndex}
+          >
+            {loadingFromIndex ? (
+              <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+            ) : (
+              <Database className="w-3 h-3 mr-1" />
+            )}
+            Load from Index
+          </Button>
+        </div>
+
         {/* Query input */}
         <div className="space-y-3">
           <div className="flex items-center justify-between">

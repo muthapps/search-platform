@@ -71,12 +71,18 @@ const DEFAULT_MODE = "keyword";
 const INDICES = [
   "web-www-fideliscare-org",
   "web-fideliscare-semantic",
+  "web-www-wellcare-com",
 ];
 
 const MODES = [
   { value: "keyword", label: "Keyword (BM25)" },
+  { value: "semantic", label: "ELSER Semantic" },
+  { value: "hybrid", label: "Hybrid RRF" },
   { value: "reranked", label: "Reranked" },
 ];
+
+// Modes whose explain panel shows BM25 as "keyword component"
+const NON_KEYWORD_MODES = new Set(["semantic", "hybrid", "reranked"]);
 
 // ─── Score Bar ────────────────────────────────────────────────────────────────
 
@@ -266,7 +272,7 @@ function RightPanel({ hit, rank, explanation, loading, error, mode }: RightPanel
 
   // Flatten terms from all fields for the table
   const termRows: TermScore[] = explanation
-    ? explanation.fields.flatMap((f) =>
+    ? (explanation.fields ?? []).flatMap((f) =>
         f.terms.map((t) => ({
           term: t.term,
           field: f.field,
@@ -276,6 +282,9 @@ function RightPanel({ hit, rank, explanation, loading, error, mode }: RightPanel
         }))
       ).sort((a, b) => b.score - a.score)
     : [];
+
+  const modeLabel = MODES.find((m) => m.value === mode)?.label ?? mode;
+  const showKeywordComponentNote = NON_KEYWORD_MODES.has(mode);
 
   return (
     <div className="flex-1 overflow-y-auto space-y-5 pr-1">
@@ -308,12 +317,25 @@ function RightPanel({ hit, rank, explanation, loading, error, mode }: RightPanel
         </p>
         <p className="text-xs text-violet-700 dark:text-violet-400 mt-1">
           {explanation
-            ? `Total BM25 score: ${explanation.totalScore.toFixed(4)} — computed across ${explanation.fields.length} field(s)`
+            ? `Total BM25 score: ${(explanation.totalScore ?? 0).toFixed(4)} — computed across ${(explanation.fields ?? []).length} field(s)`
             : loading
             ? "Loading explanation…"
             : "No explanation available"}
         </p>
       </div>
+
+      {/* Keyword component note badge for non-keyword modes */}
+      {showKeywordComponentNote && (
+        <div className="flex items-start gap-2 bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-700 rounded-lg px-4 py-3">
+          <Info className="w-4 h-4 text-blue-500 mt-0.5 shrink-0" />
+          <p className="text-xs text-blue-800 dark:text-blue-300">
+            Showing BM25 keyword component of{" "}
+            <span className="font-semibold">{modeLabel}</span> score. The /explain
+            API uses multi_match BM25 internally; semantic and fusion components are
+            not decomposable at the document level.
+          </p>
+        </div>
+      )}
 
       {/* Rerank badge */}
       {mode === "reranked" && hit.rerankScore !== undefined && (
@@ -322,7 +344,7 @@ function RightPanel({ hit, rank, explanation, loading, error, mode }: RightPanel
           <div>
             <p className="text-xs font-semibold text-amber-800 dark:text-amber-300">
               Rerank Score:{" "}
-              <span className="font-mono">{hit.rerankScore.toFixed(4)}</span>
+              <span className="font-mono">{(hit.rerankScore ?? 0).toFixed(4)}</span>
             </p>
             <p className="text-xs text-amber-700 dark:text-amber-400 mt-0.5">
               Cross-encoder score — higher means more relevant to the query in full context.
@@ -352,12 +374,12 @@ function RightPanel({ hit, rank, explanation, loading, error, mode }: RightPanel
             <p className="text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wide">
               Score Breakdown by Field
             </p>
-            <StackedFieldBar fields={explanation.fields} />
+            <StackedFieldBar fields={explanation.fields ?? []} />
           </div>
 
           {/* Field score list */}
           <div className="space-y-2">
-            {explanation.fields
+            {(explanation.fields ?? [])
               .filter((f) => f.score > 0)
               .sort((a, b) => b.score - a.score)
               .map((f) => (
@@ -473,8 +495,8 @@ export default function ExplainPage() {
       const data = await res.json();
 
       // /api/search-compare returns { keyword, semantic, hybrid, reranked } each with { hits }
-      const modeKey = m === "reranked" ? "reranked" : "keyword";
-      const hits: SearchHit[] = (data[modeKey]?.hits ?? []).slice(0, 5).map(
+      // Use the mode key directly for all 4 modes.
+      const hits: SearchHit[] = (data[m]?.hits ?? []).slice(0, 5).map(
         (h: SearchHit, i: number) => ({ ...h, rank: i + 1 })
       );
 

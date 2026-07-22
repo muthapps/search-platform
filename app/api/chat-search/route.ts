@@ -149,10 +149,10 @@ async function runSearch(
 ) {
   const useSemanticIndex =
     mode === "semantic" || mode === "hybrid" || mode === "reranked";
-  const defaultIndex = useSemanticIndex
+  // Semantic/hybrid modes always need the semantic index regardless of what was requested
+  const index = useSemanticIndex
     ? DEFAULT_SEMANTIC_INDEX
-    : DEFAULT_KEYWORD_INDEX;
-  const index = requestedIndex || defaultIndex;
+    : (requestedIndex || DEFAULT_KEYWORD_INDEX);
 
   let queryBody;
   if (mode === "semantic" || mode === "reranked") {

@@ -41,7 +41,68 @@ type QueryRule = {
   createdAt: string;
 };
 
-const DEFAULT_RULES: QueryRule[] = [];
+const DEFAULT_RULES: QueryRule[] = [
+  {
+    id: "rule-1",
+    name: "Medicaid Plan Boost",
+    enabled: true,
+    priority: 1,
+    condition: { type: "contains", value: "medicaid" },
+    actions: [
+      { type: "boost_ids", value: "medicaid-managed-care,essential-plan", boost: 2.5 },
+      { type: "inject_term", value: "enrollment coverage eligibility" }
+    ],
+    createdAt: new Date().toISOString(),
+  },
+  {
+    id: "rule-2",
+    name: "Provider Search Inject",
+    enabled: true,
+    priority: 2,
+    condition: { type: "contains", value: "doctor" },
+    actions: [
+      { type: "pin_to_top", value: "provider-search-page" },
+      { type: "inject_term", value: "in-network specialist" }
+    ],
+    createdAt: new Date().toISOString(),
+  },
+  {
+    id: "rule-3",
+    name: "HARP Program Filter",
+    enabled: true,
+    priority: 3,
+    condition: { type: "regex", value: "HARP|behavioral|substance use" },
+    actions: [
+      { type: "filter", value: "program:HARP" },
+      { type: "boost_ids", value: "harp-program,healthierlife", boost: 3.0 }
+    ],
+    createdAt: new Date().toISOString(),
+  },
+  {
+    id: "rule-4",
+    name: "Renewal Deadline Redirect",
+    enabled: true,
+    priority: 4,
+    condition: { type: "contains", value: "renew" },
+    actions: [
+      { type: "redirect", value: "/renew-coverage" },
+      { type: "boost_ids", value: "renewal-guide,annual-renewal", boost: 2.0 }
+    ],
+    createdAt: new Date().toISOString(),
+  },
+  {
+    id: "rule-5",
+    name: "Child Health Plus Eligibility",
+    enabled: false,
+    priority: 5,
+    condition: { type: "contains", value: "child health" },
+    actions: [
+      { type: "pin_to_top", value: "chp-eligibility" },
+      { type: "inject_term", value: "CHP Child Health Plus under-19" }
+    ],
+    createdAt: new Date().toISOString(),
+  },
+];
 
 const ACTION_LABELS: Record<string, string> = {
   boost_ids: "Boost IDs",
@@ -86,10 +147,43 @@ export default function RulesEnginePage() {
     fetch("/api/rules-engine")
       .then((r) => r.json())
       .then((data) => {
-        if (!data.error && Array.isArray(data) && data.length > 0) setRules(data);
+        if (!data.error && Array.isArray(data) && data.length > 0) {
+          // Merge: keep defaults that aren't overridden by API, append any new API rules
+          const apiIds = new Set(data.map((r: QueryRule) => r.id));
+          const merged = [
+            ...DEFAULT_RULES.filter((r) => !apiIds.has(r.id)),
+            ...data,
+          ].sort((a, b) => a.priority - b.priority);
+          setRules(merged);
+        } else {
+          setRules(DEFAULT_RULES);
+        }
         setLoading(false);
       })
-      .catch(() => setLoading(false));
+      .catch(() => {
+        setRules(DEFAULT_RULES);
+        setLoading(false);
+      });
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const query = "how to enroll in medicaid new york";
+      const triggered = rules.filter((rule) => {
+        if (!rule.enabled) return false;
+        const q = query.toLowerCase();
+        const v = rule.condition.value;
+        if (rule.condition.type === "exact_match") return q === v.toLowerCase();
+        if (rule.condition.type === "contains") return q.includes(v.toLowerCase());
+        if (rule.condition.type === "regex") {
+          try { return new RegExp(v, "i").test(q); } catch { return false; }
+        }
+        return false;
+      });
+      setTestResults(triggered);
+    }, 200);
+    return () => clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function saveRule() {

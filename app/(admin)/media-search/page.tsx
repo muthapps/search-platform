@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { PageHeader } from "@/components/layout/AppShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -203,6 +203,10 @@ const MOCK_RESULTS: SearchResult[] = [
 export default function MediaSearchPage() {
   const [activeTab, setActiveTab] = useState<"index" | "search">("index");
 
+  // Demo state
+  const [demoLoaded, setDemoLoaded] = useState(false);
+  const [demoLoading, setDemoLoading] = useState(true);
+
   // Index tab state
   const [title, setTitle] = useState("Fidelis Care Member Orientation");
   const [mediaType, setMediaType] = useState<MediaType>("Webinar");
@@ -220,6 +224,106 @@ export default function MediaSearchPage() {
   const [searching, setSearching] = useState(false);
   const [results, setResults] = useState<SearchResult[]>([]);
   const [jumpInfo, setJumpInfo] = useState<string | null>(null);
+
+  // Auto-demo on mount
+  useEffect(() => {
+    let cancelled = false;
+
+    async function runDemo() {
+      setDemoLoading(true);
+      setDemoLoaded(false);
+
+      try {
+        // Step 1: Index the sample transcript
+        await fetch("/api/media-search", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "index",
+            transcript: SAMPLE_VTT,
+            title: "Fidelis Care Member Orientation",
+            mediaType: "Webinar",
+            sourceFile: "fidelis-orientation.mp4",
+          }),
+        });
+      } catch (_) {
+        // Indexing failed — continue to search anyway (may use fallback results)
+      }
+
+      if (cancelled) return;
+
+      // Step 2: Switch to search tab
+      setActiveTab("search");
+
+      // Step 3: Auto-run a search for "renewal coverage"
+      const demoQuery = "renewal coverage";
+      setQuery(demoQuery);
+      setSearching(true);
+
+      try {
+        const res = await fetch("/api/media-search", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "search",
+            query: demoQuery,
+            mode: "semantic",
+          }),
+        });
+
+        if (cancelled) return;
+
+        if (res.ok) {
+          const data = await res.json() as {
+            hits: Array<{
+              _id: string;
+              title: string;
+              source_file: string;
+              timestamp_start: string;
+              timestamp_seconds: number;
+              text: string;
+              score: number;
+            }>;
+          };
+
+          if (data.hits && data.hits.length > 0) {
+            const mapped: SearchResult[] = data.hits.map((hit, i) => ({
+              id: hit._id ?? String(i),
+              title: hit.title ?? "Untitled",
+              source: hit.source_file ?? hit.title ?? "Unknown",
+              mediaType: "Webinar" as MediaType,
+              timestamp: hit.timestamp_start
+                ? `${hit.timestamp_start}.000`
+                : "00:00:00.000",
+              startSeconds: hit.timestamp_seconds ?? 0,
+              snippet: hit.text ?? "",
+              score: hit.score ?? 0,
+            }));
+            setResults(mapped);
+          } else {
+            // Fall back to mock results if ES returned nothing
+            setResults(MOCK_RESULTS);
+          }
+        } else {
+          setResults(MOCK_RESULTS);
+        }
+      } catch (_) {
+        if (!cancelled) setResults(MOCK_RESULTS);
+      }
+
+      if (cancelled) return;
+
+      setSearching(false);
+      setDemoLoading(false);
+      setDemoLoaded(true);
+    }
+
+    runDemo();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleParsePreview = useCallback(() => {
     const isVTT = transcript.trim().startsWith("WEBVTT");
@@ -243,7 +347,7 @@ export default function MediaSearchPage() {
           title,
           mediaType,
           sourceFile,
-          chunks: parsed,
+          transcript,
         }),
       }).catch(() => {});
     } catch (_) {}
@@ -270,6 +374,21 @@ export default function MediaSearchPage() {
         title="Media & Transcript Search"
         description="Index audio and video transcripts for semantic search with timestamp navigation"
       />
+
+      {/* Demo loading bar */}
+      {demoLoading && (
+        <div className="mb-4 overflow-hidden rounded-full h-1.5 bg-blue-100">
+          <div className="h-full bg-blue-500 animate-[loading_1.5s_ease-in-out_infinite]" style={{ width: "60%" }} />
+        </div>
+      )}
+
+      {/* Demo loaded banner */}
+      {demoLoaded && (
+        <div className="mb-4 flex items-center gap-2 px-4 py-2.5 bg-green-50 border border-green-200 rounded-lg text-sm text-green-800">
+          <CheckCircle className="w-4 h-4 shrink-0 text-green-600" />
+          Demo transcript indexed — showing search results for &ldquo;renewal coverage&rdquo;
+        </div>
+      )}
 
       {/* Tabs */}
       <div className="flex gap-1 border-b border-gray-200 mb-6">
@@ -458,8 +577,16 @@ export default function MediaSearchPage() {
             </div>
           )}
 
+          {/* Loading state */}
+          {searching && (
+            <div className="flex items-center gap-3 p-4 bg-blue-50 border border-blue-100 rounded-lg text-sm text-blue-700">
+              <Loader2 className="w-5 h-5 animate-spin shrink-0" />
+              Searching indexed transcripts...
+            </div>
+          )}
+
           {/* Results */}
-          {results.length > 0 && (
+          {results.length > 0 && !searching && (
             <div className="space-y-3">
               <p className="text-xs text-gray-500">{results.length} result{results.length !== 1 ? "s" : ""} · {searchMode} search</p>
               {results.map((result) => (

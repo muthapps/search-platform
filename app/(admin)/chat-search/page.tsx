@@ -54,7 +54,7 @@ const STARTER_PROMPTS = [
   "What behavioral health services are available through HARP?",
 ];
 
-const INDICES = ["fidelis-knowledge-base", "member-guides", "provider-directory", "policy-docs"];
+const INDICES = ["web-www-fideliscare-org", "web-fideliscare-semantic", "web-www-wellcare-com"];
 
 function TypingIndicator() {
   return (

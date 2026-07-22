@@ -55,7 +55,7 @@ function simulateMLRanking(values: FacetValue[], query: string): FacetValue[] {
 export default function DynamicNavPage() {
   const [index, setIndex] = useState("web-www-fideliscare-org");
   const [field, setField] = useState("domain");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState("medicaid");
   const [facetValues, setFacetValues] = useState<FacetValue[]>([]);
   const [mlRanked, setMlRanked] = useState<FacetValue[]>([]);
   const [loading, setLoading] = useState(false);
@@ -71,6 +71,16 @@ export default function DynamicNavPage() {
           ? data.map((d: string | { name: string }) => (typeof d === "string" ? d : d.name))
           : [];
         setIndices(list);
+        // auto-load example facets on mount
+        const params = new URLSearchParams({ index: "web-www-fideliscare-org", field: "domain", q: "medicaid" });
+        fetch(`/api/dynamic-nav?${params}`).then(r => r.json()).then(facetData => {
+          if (Array.isArray(facetData)) {
+            setFacetValues(facetData);
+            setQuery("medicaid");
+            setMlRanked(simulateMLRanking(facetData, "medicaid"));
+            setMlEnabled(true);
+          }
+        });
       });
   }, []);
 

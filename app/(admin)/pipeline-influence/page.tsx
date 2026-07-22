@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { PageHeader } from "@/components/layout/AppShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -262,6 +262,14 @@ export default function PipelineInfluencePage() {
     });
     setRunning(false);
   }, [query]);
+
+  // auto-trigger on mount with the default example query
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      runPipeline();
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [runPipeline]);
 
   const hasResult = result !== null;
 
