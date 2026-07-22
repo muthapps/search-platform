@@ -52,7 +52,8 @@ export default function SemanticAutoPage() {
     fetch("/api/indices")
       .then((r) => r.json())
       .then((data) => {
-        setIndices(Array.isArray(data) ? data : (data.indices ?? []));
+        const raw = Array.isArray(data) ? data : (data.indices ?? []);
+        setIndices(raw.map((d: string | { name: string }) => typeof d === "string" ? d : d.name));
       })
       .catch(() => setIndices([]))
       .finally(() => setLoadingIndices(false));

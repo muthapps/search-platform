@@ -80,7 +80,10 @@ export default function QueryIntelligencePage() {
     fetch("/api/indices")
       .then((r) => r.json())
       .then((data) => {
-        const list: string[] = Array.isArray(data) ? data : (data?.indices ?? []);
+        const raw = Array.isArray(data) ? data : (data?.indices ?? []);
+        const list: string[] = raw.map((d: string | { name: string }) =>
+          typeof d === "string" ? d : d.name
+        );
         setIndices(list);
         if (!list.includes(DEFAULT_INDEX) && list.length > 0) {
           setSelectedIndex(list[0]);
